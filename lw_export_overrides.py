@@ -4,8 +4,8 @@ from __future__ import annotations
 import argparse
 import configparser
 import re
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Tuple, Optional, List
 
 PREF_RE = re.compile(r'^\s*user_pref\("(?P<name>[^"]+)",\s*(?P<value>.+?)\s*\);\s*$')
 
@@ -49,18 +49,52 @@ DEFAULT_EXCLUDE_PREFIXES = [
 
 DEFAULT_EXCLUDE_SUBSTRINGS = [
     # identifiers / per-profile markers
-    "impressionid", "storeid", "profileid", "clientid", "userid",
-    "pushid", "installationid", "instanceid", "deviceid", "machineid", "guid", "uuid",
+    "impressionid",
+    "storeid",
+    "profileid",
+    "clientid",
+    "userid",
+    "pushid",
+    "installationid",
+    "instanceid",
+    "deviceid",
+    "machineid",
+    "guid",
+    "uuid",
     # time / state / counters / history
-    "last", "next", "date", "time", "seconds", "count", "counter",
-    "etag", "skew", "pending", "qualified",
+    "last",
+    "next",
+    "date",
+    "time",
+    "seconds",
+    "count",
+    "counter",
+    "etag",
+    "skew",
+    "pending",
+    "qualified",
     # migration/UX bookkeeping
-    "migrat", "version", "schema", "checkpoint", "has-used",
-    "ever", "seen", "shown", "mostrecent", "applied", "processed",
+    "migrat",
+    "version",
+    "schema",
+    "checkpoint",
+    "has-used",
+    "ever",
+    "seen",
+    "shown",
+    "mostrecent",
+    "applied",
+    "processed",
     # known state blobs / revealing prefs
-    "persistedactions", "uicustomization", "resultgroups",
-    "quarantineddomains", "tempdirsuffix",
-    "blacklist.", "failureid", "hashvalue", "buildid",
+    "persistedactions",
+    "uicustomization",
+    "resultgroups",
+    "quarantineddomains",
+    "tempdirsuffix",
+    "blacklist.",
+    "failureid",
+    "hashvalue",
+    "buildid",
 ]
 
 # Explicit denylist regexes (MUST win over allowlist)
@@ -87,7 +121,6 @@ DEFAULT_INCLUDE_REGEXES = [
     r"^media\.eme\.enabled$",
     r"^browser\.bookmarks\.autoExportHTML$",
     r"^browser\.bookmarks\.file$",
-
     # privacy / security posture
     r"^beacon\.enabled$",
     r"^network\.trr\.",
@@ -100,30 +133,27 @@ DEFAULT_INCLUDE_REGEXES = [
     r"^privacy\.firstparty\.isolate$",
     r"^privacy\.query_stripping\.",
     r"^privacy\.userContext\.",
-
     # autofill policy (KeePassXC unaffected)
     r"^dom\.forms\.autocomplete\.formautofill$",
-
     # telemetry policy (not cached IDs)
     r"^toolkit\.telemetry\.(enabled|unified|server)$",
     r"^toolkit\.telemetry\.archive\.enabled$",
     r"^toolkit\.telemetry\.reportingpolicy\.",
     r"^datareporting\.healthreport\.",
     r"^datareporting\.policy\.",
-
     # safebrowsing policy toggles
     r"^browser\.safebrowsing\.(downloads\.remote\.enabled|downloads\.remote\.url|malware\.enabled|phishing\.enabled)$",
-
     # security policy subsets (avoid broad ^security\.)
     r"^security\.(tls\.|ssl\.|ocsp\.)",
     r"^dom\.security\.",
 ]
 
 
-def candidate_base_dirs() -> List[Path]:
+def candidate_base_dirs() -> list[Path]:
     home = Path.home()
     return [
         home / ".librewolf",
+        home / ".config" / "librewolf" / "librewolf",
         home / ".var" / "app" / "io.gitlab.librewolf-community" / ".librewolf",
     ]
 
@@ -137,7 +167,9 @@ def read_profiles_ini(base_dir: Path) -> configparser.ConfigParser:
     return cp
 
 
-def resolve_profile_dir(base_dir: Path, cp: configparser.ConfigParser, section: str) -> Optional[Path]:
+def resolve_profile_dir(
+    base_dir: Path, cp: configparser.ConfigParser, section: str
+) -> Path | None:
     p = cp.get(section, "Path", fallback=None)
     if not p:
         return None
@@ -157,16 +189,17 @@ def pick_default_profile_dir(base_dir: Path) -> Path:
 
 
 def autodetect_base_dir() -> Path:
-    for bd in candidate_base_dirs():
+    bds = candidate_base_dirs()
+    for bd in bds:
         try:
             pick_default_profile_dir(bd)
             return bd
-        except Exception:
+        except Exception:  # noqa BLE001
             continue
-    return Path.home() / ".librewolf"
+    return bds[0]
 
 
-def iter_user_prefs(prefs_js: Path) -> Iterable[Tuple[str, str]]:
+def iter_user_prefs(prefs_js: Path) -> Iterable[tuple[str, str]]:
     with prefs_js.open("r", encoding="utf-8", errors="replace") as f:
         for line in f:
             m = PREF_RE.match(line)
@@ -174,16 +207,16 @@ def iter_user_prefs(prefs_js: Path) -> Iterable[Tuple[str, str]]:
                 yield m.group("name"), m.group("value")
 
 
-def compile_regexes(patterns: List[str]) -> List[re.Pattern]:
+def compile_regexes(patterns: list[str]) -> list[re.Pattern]:
     return [re.compile(p) for p in patterns]
 
 
 def should_exclude(
     name: str,
-    exclude_prefixes: List[str],
-    exclude_substrings: List[str],
-    exclude_regexes: List[re.Pattern],
-    include_regexes: List[re.Pattern],
+    exclude_prefixes: list[str],
+    exclude_substrings: list[str],
+    exclude_regexes: list[re.Pattern],
+    include_regexes: list[re.Pattern],
 ) -> bool:
     if any(r.search(name) for r in exclude_regexes):
         return True
@@ -195,7 +228,7 @@ def should_exclude(
     return any(s in n for s in exclude_substrings)
 
 
-def write_overrides(prefs: Iterable[Tuple[str, str]], out_path: Path) -> None:
+def write_overrides(prefs: Iterable[tuple[str, str]], out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     header = (
         "/**\n"
@@ -209,8 +242,10 @@ def write_overrides(prefs: Iterable[Tuple[str, str]], out_path: Path) -> None:
             f.write(f'pref("{name}", {value});\n')
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="Export LibreWolf policy prefs to librewolf.overrides.cfg (privacy-first)")
+def main():
+    ap = argparse.ArgumentParser(
+        description="Export LibreWolf policy prefs to librewolf.overrides.cfg (privacy-first)"
+    )
     ap.add_argument("--base-dir", type=Path)
     ap.add_argument("--profile-dir", type=Path)
     ap.add_argument("--output", type=Path)
@@ -232,7 +267,9 @@ def main() -> int:
 
     kept, dropped = [], []
     for name, value in iter_user_prefs(prefs_js):
-        if should_exclude(name, exclude_prefixes, exclude_substrings, exclude_regexes, include_regexes):
+        if should_exclude(
+            name, exclude_prefixes, exclude_substrings, exclude_regexes, include_regexes
+        ):
             dropped.append((name, value))
         else:
             kept.append((name, value))
@@ -250,8 +287,6 @@ def main() -> int:
         for n, v in dropped:
             print(f'# user_pref("{n}", {v});')
 
-    return 0
-
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
